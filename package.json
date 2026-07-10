@@ -1,6 +1,6 @@
 {
   "name": "@smi0001/agent-db-sync",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Sync remote Postgres databases (sandman/UAT/staging) to local with Sequelize migration reconciliation.",
   "author": "Shammi Hans",
   "license": "MIT",
