@@ -8,6 +8,7 @@ import {
   describeProfile,
   listAppliedMigrations,
   metaTableExists,
+  metaTableHasAppColumn,
 } from '../db.js';
 import type { Args } from '../args.js';
 
@@ -33,6 +34,13 @@ export async function run(args: Args): Promise<void> {
     if (!(await metaTableExists(client, metaTable))) {
       throw new Error(
         `Meta table "${metaTable}" does not exist. Run sequelize once to create it (or pass --meta).`,
+      );
+    }
+
+    if (await metaTableHasAppColumn(client, metaTable)) {
+      throw new Error(
+        `"${metaTable}" looks like a Django migration table (has an "app" column). ` +
+          `Reconcile only supports Sequelize-style tables; use \`manage.py migrate --fake\` instead.`,
       );
     }
 
