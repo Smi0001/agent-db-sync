@@ -29,8 +29,11 @@ export async function run(args: Args): Promise<void> {
   console.log(`From: ${describeProfile(fromProfile)}`);
   console.log(`To:   ${describeProfile(toProfile)}`);
 
-  const looksLocal = ['localhost', '127.0.0.1', '::1', ''].includes(toProfile.host);
-  if (!looksLocal && !yes) {
+  // A host starting with "/" is a Unix socket directory — local by definition.
+  const looksLocal =
+    toProfile.host.startsWith('/') ||
+    ['localhost', '127.0.0.1', '::1', ''].includes(toProfile.host);
+  if (!looksLocal && !yes && !dryRun) {
     throw new Error(
       `Refusing to sync into "${toProfile.host}" — that is not localhost. Pass --yes to override.`,
     );
