@@ -14,13 +14,29 @@ npx @smi0001/agent-db-sync reconcile --profile local
 | ------------ | --------------------------------------------------------------------------------------------- |
 | `init`       | Writes a `.dbsync.json` template you can fill in.                                             |
 | `profiles`   | Lists configured DB profiles.                                                                 |
-| `diff`       | Compares two databases — migrations recorded in `SequelizeMeta` and tables in `public`.       |
+| `diff`       | Compares two databases — migrations recorded in the meta table (`SequelizeMeta` or `django_migrations`) and tables in `public`. |
 | `sync`       | Dumps a source DB and restores into a target. Refuses non-localhost targets unless `--yes`.   |
 | `reconcile`  | Interactively inserts pending migration filenames into `SequelizeMeta` — fixes the classic *"column already exists"* situation. |
 
 Built for Postgres. Sequelize is the only assumption made — and only by `reconcile`. `diff` and `sync` work on any pair of Postgres DBs.
 
-Django projects are supported too: point `--meta` (or `migrations.metaTable`) at `django_migrations` and `diff` compares app-qualified names like `policies.0001_initial`. Skip `reconcile` there; Django's own `manage.py migrate --fake` covers that job.
+### Using with Django
+
+Point `--meta` at `django_migrations`:
+
+```bash
+npx @smi0001/agent-db-sync diff --from uat --to local --meta django_migrations
+npx @smi0001/agent-db-sync sync --from uat --to local --dry-run --meta django_migrations
+npx @smi0001/agent-db-sync sync --from uat --to local --meta django_migrations
+```
+
+Or set it once in `.dbsync.json` and drop the flag:
+
+```json
+"migrations": { "metaTable": "django_migrations" }
+```
+
+`diff` compares app-qualified names like `policies.0001_initial` (Django migration names are only unique per app). Skip `reconcile`; Django's own `manage.py migrate --fake` covers that job, and `reconcile` refuses Django-style tables to keep you out of trouble.
 
 ## Install
 
@@ -89,7 +105,7 @@ Flags: `--from <profile>` (default `sandman`), `--to <profile>` (default `local`
 
 ### `agent-db-sync sync`
 
-Pipes `pg_dump` from `--from` into `psql` on `--to`, with `--clean --if-exists --no-owner --no-acl` so you get a clean restore. Always shows a diff and asks to confirm. **Refuses to write into a non-`localhost` target unless you pass `--yes`** — saves you from accidentally clobbering UAT.
+Pipes `pg_dump` from `--from` into `psql` on `--to`, with `--clean --if-exists --no-owner --no-acl` so you get a clean restore. Always shows a diff and asks to confirm. **Refuses to write into a non-`localhost` target unless you pass `--yes`** — saves you from accidentally clobbering UAT. Targets counted as local: `localhost`, `127.0.0.1`, `::1`, empty, and Unix socket paths (host starting with `/`). `--dry-run` never writes, so it skips the check.
 
 After sync, your local mirrors the source — including its `SequelizeMeta`. If your local repo has migrations beyond what the source had, run them with your usual `npx sequelize-cli db:migrate`. If that fails with *"already exists"*, run `reconcile`.
 
@@ -136,6 +152,17 @@ cd /path/to/your/app && npx sequelize-cli db:migrate
 # 5. if step 4 fails with "already exists":
 agent-db-sync reconcile --profile local
 # pick the failing migration in the multiselect, retry step 4
+```
+
+Django variant (or set `"metaTable": "django_migrations"` in the config and drop the flag):
+
+```bash
+agent-db-sync diff --from uat --to local --meta django_migrations
+agent-db-sync sync --from uat --to local --dry-run --meta django_migrations
+agent-db-sync sync --from uat --to local --meta django_migrations
+
+# apply local-only migrations and fix drift with Django's own tooling
+cd /path/to/your/app && python manage.py migrate        # or migrate --fake for drift
 ```
 
 ## Safety notes
