@@ -20,6 +20,8 @@ npx @smi0001/agent-db-sync reconcile --profile local
 
 Built for Postgres. Sequelize is the only assumption made — and only by `reconcile`. `diff` and `sync` work on any pair of Postgres DBs.
 
+Django projects are supported too: point `--meta` (or `migrations.metaTable`) at `django_migrations` and `diff` compares app-qualified names like `policies.0001_initial`. Skip `reconcile` there; Django's own `manage.py migrate --fake` covers that job.
+
 ## Install
 
 ```bash
@@ -79,6 +81,8 @@ Read-only. Compares two profiles:
 - migrations recorded in `SequelizeMeta` (or the configured `metaTable`)
 - tables in the `public` schema
 
+If the meta table has an `app` column (Django's `django_migrations`), migration names are compared app-qualified (`app.name`), since Django migration names are only unique per app.
+
 Flags: `--from <profile>` (default `sandman`), `--to <profile>` (default `local`), `--meta <name>`.
 
 **Tunneled hosts:** if your `host` is `127.0.0.1:5433` because you have an SSH tunnel open (`ssh -L 5433:remote-db:5432 ...`), `diff` and `sync` work transparently — `pg` and `pg_dump` don't care it's a tunnel.
@@ -96,6 +100,8 @@ Flags: `--from`, `--to`, `--dry-run`, `--yes`, `--meta`.
 The fix for the classic situation: a migration was applied to the DB by some other route (manual SQL, a snapshot restore, a partially-failed previous run), but its filename was never inserted into `SequelizeMeta`. Now `db:migrate` keeps trying to re-apply it and crashes on *"column already exists"*.
 
 `reconcile` lists **pending** migrations (files present in the dir but not recorded in the meta table) and lets you multi-select which to mark as applied. It will not run migrations or change schema — it only inserts rows into the meta table inside a single transaction.
+
+Sequelize-style tables only: if the meta table has an `app` column (Django), `reconcile` refuses and points you to `manage.py migrate --fake`.
 
 Targets the **local** DB by default — that's the one you'd actually be patching. Reconciling against a remote profile is supported but rarely useful.
 
